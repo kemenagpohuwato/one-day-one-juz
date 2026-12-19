@@ -16,7 +16,7 @@
     body { background: #f3f6f4; color: #0f172a; }
     .day-cell { transition: transform 0.12s ease; }
     .day-cell:hover { transform: scale(1.15); z-index: 5; }
-    .glass-nav { backdrop-filter: blur(12px); background: rgba(255,255,255,0.92); }
+    .glass-nav { backdrop-filter: blur(12px); background: rgba(255, 255, 255, 0.94); }
     @media print {
       .no-print { display: none !important; }
       body { background: #ffffff !important; }
@@ -25,7 +25,6 @@
       .border { border-color: #cbd5e1 !important; }
     }
     .print-show { display: none; }
-    /* Scrollbar rapi untuk heatmap mobile */
     .thin-scroll::-webkit-scrollbar { height: 5px; }
     .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
   </style>
@@ -36,14 +35,14 @@
   <div class="print-show text-center border-b-2 border-emerald-800 pb-3 mb-5 px-4">
     <p class="text-xs font-semibold uppercase tracking-widest text-emerald-800">Kementerian Agama Republik Indonesia</p>
     <h1 class="text-lg font-extrabold text-slate-900" id="printInstansi">Kantor Kementerian Agama Kab. Pohuwato</h1>
-    <p class="text-sm text-slate-600" id="printSubtitle">Laporan Rekap Tracker Target Ramadan</p>
+    <p class="text-sm text-slate-600" id="printSubtitle">Laporan Rekap Tracker Target Ramadan 1448 H</p>
   </div>
 
   <!-- Header Utama -->
   <header class="bg-emerald-900 text-white shadow-md no-print sticky top-0 z-30">
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <!-- Ikon Geometris / Bulan Sabit -->
+        <!-- Ikon Bulan Sabit -->
         <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0">
           <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12.3 2a10 10 0 1 0 9.65 12.63 8 8 0 0 1-9.58-12.56A10 10 0 0 0 12.3 2Z"/>
@@ -82,7 +81,7 @@
     </nav>
   </header>
 
-  <!-- Banner Status Koneksi (Hanya muncul bila belum setup / gagal fetch sungguhan) -->
+  <!-- Banner Status Koneksi (Hanya muncul bila terjadi error sungguhan) -->
   <div id="alertBanner" class="hidden max-w-6xl mx-auto px-4 mt-3 no-print">
     <div id="alertInner" class="rounded-xl p-3 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 border"></div>
   </div>
@@ -95,6 +94,9 @@
 
     <!-- ================= TAB 1: PAPAN PANTAU ================= -->
     <section id="tab-pantau" class="tab-panel space-y-4">
+      <!-- Banner Hitung Mundur Ramadan -->
+      <div id="countdownBanner" class="hidden no-print"></div>
+
       <!-- KPI Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
@@ -129,9 +131,14 @@
           <option value="">Semua Unit Kerja</option>
         </select>
         <input id="filterCari" type="text" oninput="renderDashboard()" placeholder="Cari nama pegawai..." class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <button onclick="switchTab('input')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold px-4 py-2 rounded-lg transition whitespace-nowrap">
-          + Lapor Tilawah
-        </button>
+        <div class="flex gap-2 shrink-0">
+          <button onclick="copyWaRecap()" class="flex-1 sm:flex-none bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold px-3 py-2 rounded-lg transition whitespace-nowrap">
+            Salin Rekap WA
+          </button>
+          <button onclick="switchTab('input')" class="flex-1 sm:flex-none bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold px-4 py-2 rounded-lg transition whitespace-nowrap">
+            + Lapor
+          </button>
+        </div>
       </div>
 
       <!-- Legenda Heatmap -->
@@ -154,7 +161,7 @@
         <div class="flex items-center justify-between mb-4">
           <div>
             <h2 class="text-lg font-extrabold text-slate-900" id="formLogTitle">Catat Target Harian</h2>
-            <p class="text-xs text-slate-500">Data langsung tersimpan ke Google Sheets (mode timpa otomatis bila peserta &amp; hari yang sama sudah terisi).</p>
+            <p class="text-xs text-slate-500">Data langsung tersimpan ke Google Sheets (otomatis memperbarui bila peserta &amp; hari yang sama sudah terisi).</p>
           </div>
           <button id="btnCancelEdit" onclick="resetLogForm()" class="hidden text-xs font-semibold text-rose-600 hover:underline">Batal Edit</button>
         </div>
@@ -329,9 +336,12 @@
       <div class="flex flex-wrap items-center justify-between gap-3 no-print">
         <div>
           <h2 class="text-lg font-extrabold text-slate-900">Rekap Laporan Target Ramadan</h2>
-          <p class="text-xs text-slate-500">Ringkasan capaian individu dan satuan kerja siap unduh atau cetak.</p>
+          <p class="text-xs text-slate-500">Ringkasan capaian individu dan satuan kerja siap bagikan, unduh, atau cetak.</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="copyWaRecap()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-400 text-xs font-bold px-3.5 py-2 rounded-lg transition">
+            Salin Rekap WA
+          </button>
           <button onclick="exportCSV()" class="bg-white hover:bg-slate-50 text-emerald-900 border border-emerald-700 text-xs font-bold px-3.5 py-2 rounded-lg transition">
             Unduh CSV (Excel)
           </button>
@@ -385,7 +395,7 @@
       <!-- Pengaturan Ramadan (tersimpan di Google Sheets) -->
       <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm no-print">
         <h3 class="text-base font-extrabold text-slate-900 mb-1">Pengaturan Ramadan &amp; Instansi</h3>
-        <p class="text-xs text-slate-500 mb-4">Disimpan ke sheet <code>Konfigurasi</code>. Kosongkan Tanggal 1 Ramadan bila belum ditetapkan resmi.</p>
+        <p class="text-xs text-slate-500 mb-4">Disimpan ke sheet <code>Konfigurasi</code>. Ubah Tanggal 1 Ramadan begitu hasil resmi Sidang Isbat Kemenag RI ditetapkan.</p>
         <form onsubmit="submitConfig(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Nama Instansi</label>
@@ -415,7 +425,7 @@
             <input id="cfgExtraOpsi" type="text" placeholder="Shalat Dhuha,Tarawih,Sedekah" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div class="md:col-span-2">
-            <button type="submit" class="bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition">
+            <button id="btnSaveConfig" type="submit" class="bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition">
               Simpan Pengaturan ke Spreadsheet
             </button>
           </div>
@@ -426,11 +436,11 @@
       <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm no-print">
         <h3 class="text-base font-extrabold text-slate-900 mb-1">Koneksi Google Apps Script (Web App URL)</h3>
         <p class="text-xs text-slate-500 mb-3">
-          Untuk pemakaian seluruh pegawai kantor, tempel URL ini secara permanen ke konstanta <code>DEFAULT_GAS_URL</code> di dalam file <code>index.html</code> GitHub Pages Anda.
+          URL kantor sudah tertanam permanen di <code>DEFAULT_GAS_URL</code> sehingga seluruh pegawai langsung terhubung otomatis.
         </p>
         <div class="flex flex-col sm:flex-row gap-2">
           <input id="inputGasUrl" type="url" placeholder="https://script.google.com/macros/s/..../exec" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
-          <button onclick="saveGasUrlLocal()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">Simpan &amp; Hubungkan</button>
+          <button onclick="saveGasUrlLocal()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">Simpan &amp; Uji Koneksi</button>
         </div>
       </div>
     </section>
@@ -461,7 +471,7 @@
 
   <script>
     // =========================================================================
-    // TEMPEL URL WEB APP GAS BARU ANDA DI SINI SETELAH DEPLOY
+    // URL WEB APP GOOGLE APPS SCRIPT - KANTOR KEMENAG KAB. POHUWATO
     // =========================================================================
     const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyhWL8dQ4mt11SFXGsJz20ygUGuUphbHC_IYkqLKSGEYDkvywt_fzDC5AOfMUnAmWG1og/exec";
 
@@ -473,7 +483,7 @@
         nama_instansi: 'Kantor Kementerian Agama Kab. Pohuwato',
         judul_app: 'Tracker Target Ramadan',
         tahun_hijriah: '1448 H',
-        tgl_mulai: '',
+        tgl_mulai: '2027-02-08',
         total_hari: '30',
         target_tambahan_opsi: 'Shalat Dhuha,Tarawih,Sedekah'
       },
@@ -498,7 +508,7 @@
       window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
     }
 
-    function setConnStatus(mode, text, detailHtml = '') {
+    function setConnStatus(mode, text, detailText = '') {
       const dot = document.getElementById('connDot');
       const txt = document.getElementById('connText');
       const banner = document.getElementById('alertBanner');
@@ -514,13 +524,13 @@
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
         banner.classList.remove('hidden');
         inner.className = 'rounded-xl p-3 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-amber-50 border-amber-300 text-amber-900';
-        inner.innerHTML = `<span><strong>Belum terhubung:</strong> ${esc(detailHtml || 'URL Web App GAS belum diisi.')}</span>
+        inner.innerHTML = `<span><strong>Belum terhubung:</strong> ${esc(detailText || 'URL Web App GAS belum diisi.')}</span>
           <button onclick="switchTab('laporan')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shrink-0">Isi URL GAS</button>`;
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-rose-400';
         banner.classList.remove('hidden');
         inner.className = 'rounded-xl p-3 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-rose-50 border-rose-300 text-rose-900';
-        inner.innerHTML = `<span><strong>Gagal memuat data dari GAS:</strong> ${esc(detailHtml)}</span>
+        inner.innerHTML = `<span><strong>Gagal memuat data dari GAS:</strong> ${esc(detailText)}</span>
           <button onclick="loadAllData()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shrink-0">Coba Lagi</button>`;
       }
     }
@@ -529,40 +539,60 @@
       return Number(state.config.total_hari) === 29 ? 29 : 30;
     }
 
+    function parseLocalDate_(ymd) {
+      if (!ymd) return null;
+      const parts = String(ymd).split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return null;
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function formatTanggalIndo_(ymd) {
+      const dt = parseLocalDate_(ymd);
+      if (!dt) return '';
+      return dt.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+    }
+
     function getTodayLocalStr() {
       const d = new Date();
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     function getDateForRamadanDay(hariKe) {
-      if (!state.config.tgl_mulai) return getTodayLocalStr();
-      const parts = state.config.tgl_mulai.split('-').map(Number);
-      if (parts.length !== 3) return getTodayLocalStr();
-      const dt = new Date(parts[0], parts[1] - 1, parts[2] + (hariKe - 1));
+      const base = parseLocalDate_(state.config.tgl_mulai);
+      if (!base) return getTodayLocalStr();
+      const dt = new Date(base.getFullYear(), base.getMonth(), base.getDate() + (hariKe - 1));
       return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
     }
 
-    function getCurrentRamadanDay() {
-      if (!state.config.tgl_mulai) return 1;
-      const parts = state.config.tgl_mulai.split('-').map(Number);
-      if (parts.length !== 3) return 1;
-      const start = new Date(parts[0], parts[1] - 1, parts[2]);
+    function getRamadanPhase() {
+      const start = parseLocalDate_(state.config.tgl_mulai);
+      const maxH = totalHariNum();
+      if (!start) return { phase: 'unset', day: 1, daysLeft: null };
+
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const diff = Math.floor((today - start) / 86400000) + 1;
-      const maxH = totalHariNum();
-      if (diff < 1) return 1;
-      if (diff > maxH) return maxH;
-      return diff;
+      const diffFromStart = Math.round((today - start) / 86400000);
+
+      if (diffFromStart < 0) {
+        return { phase: 'before', day: 1, daysLeft: Math.abs(diffFromStart) };
+      }
+      const hariKe = diffFromStart + 1;
+      if (hariKe > maxH) {
+        return { phase: 'after', day: maxH, daysLeft: 0 };
+      }
+      return { phase: 'during', day: hariKe, daysLeft: 0 };
+    }
+
+    function getCurrentRamadanDay() {
+      return getRamadanPhase().day;
     }
 
     // ==================== API GAS (ANTI-CORS) ====================
     async function loadAllData() {
       if (!state.gasUrl) {
-        setConnStatus('unconfigured', 'Belum Set', 'Masukkan URL Web App GAS di menu Laporan & Pengaturan atau konstanta DEFAULT_GAS_URL.');
+        setConnStatus('unconfigured', 'Belum Set', 'Masukkan URL Web App GAS di menu Laporan & Pengaturan.');
         hydrateUI();
         return;
       }
@@ -570,13 +600,13 @@
       document.getElementById('iconRefresh').classList.add('animate-spin');
       try {
         const res = await fetch(`${state.gasUrl}?action=getAll&_t=${Date.now()}`, { redirect: 'follow' });
-        if (!res.ok) throw new Error(`HTTP ${res.status} — pastikan akses deployment adalah "Anyone".`);
+        if (!res.ok) throw new Error(`HTTP ${res.status} — pastikan akses deployment GAS diset "Anyone".`);
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || 'Respons tidak valid dari Apps Script.');
         applyServerData(json);
         setConnStatus('ok', 'Terhubung');
       } catch (err) {
-        setConnStatus('error', 'Error', err.message + ' (Pastikan deployment GAS diset Execute as: Me dan Who has access: Anyone).');
+        setConnStatus('error', 'Error', err.message + ' (Pastikan setupAwal() sudah dijalankan dan Who has access: Anyone).');
       } finally {
         document.getElementById('iconRefresh').classList.remove('animate-spin');
       }
@@ -602,7 +632,12 @@
     }
 
     function applyServerData(json) {
-      state.config = { ...state.config, ...(json.config || {}) };
+      const serverCfg = { ...(json.config || {}) };
+      // Pertahankan estimasi default jika di Spreadsheet kolom tgl_mulai masih kosong
+      if (!serverCfg.tgl_mulai && state.config.tgl_mulai) {
+        serverCfg.tgl_mulai = state.config.tgl_mulai;
+      }
+      state.config = { ...state.config, ...serverCfg };
       state.peserta = Array.isArray(json.peserta) ? json.peserta : [];
       state.logs = Array.isArray(json.logs) ? json.logs : [];
       hydrateUI();
@@ -637,12 +672,40 @@
       document.getElementById('printSubtitle').textContent = `${cfg.judul_app || 'Tracker Target Ramadan'} — ${cfg.tahun_hijriah || '1448 H'}`;
       document.getElementById('lblTotalHari').textContent = maxH;
 
-      const curDay = getCurrentRamadanDay();
-      document.getElementById('hdrBadgeHari').textContent = cfg.tgl_mulai
-        ? `Hari ke-${curDay} · ${cfg.tahun_hijriah || ''}`
-        : `${cfg.tahun_hijriah || '1448 H'}`;
+      // Badge & Banner Hitung Mundur Ramadan
+      const info = getRamadanPhase();
+      const curDay = info.day;
+      const badgeEl = document.getElementById('hdrBadgeHari');
+      const cdBanner = document.getElementById('countdownBanner');
 
-      // Populate select hari (preserve current selection if valid)
+      if (info.phase === 'before') {
+        badgeEl.textContent = `H-${info.daysLeft} Ramadan`;
+        cdBanner.classList.remove('hidden');
+        cdBanner.innerHTML = `
+          <div class="rounded-2xl bg-gradient-to-r from-emerald-800 to-teal-700 text-white p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-amber-300 font-bold">Persiapan Ramadan ${esc(cfg.tahun_hijriah || '1448 H')}</p>
+              <p class="text-sm md:text-base font-extrabold mt-0.5">Estimasi 1 Ramadan: ${esc(formatTanggalIndo_(cfg.tgl_mulai))}</p>
+              <p class="text-xs text-emerald-100 mt-0.5">Gunakan masa ini untuk pendaftaran peserta &amp; uji coba input. Tanggal dapat disesuaikan setelah Sidang Isbat Kemenag RI.</p>
+            </div>
+            <div class="bg-white/15 border border-white/25 rounded-xl px-4 py-2 text-center shrink-0">
+              <div class="text-2xl font-extrabold text-amber-300 leading-none">H-${info.daysLeft}</div>
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-100 mt-1">Hari Lagi</div>
+            </div>
+          </div>
+        `;
+      } else if (info.phase === 'during') {
+        badgeEl.textContent = `Hari ke-${curDay} · ${cfg.tahun_hijriah || '1448 H'}`;
+        cdBanner.classList.add('hidden');
+      } else if (info.phase === 'after') {
+        badgeEl.textContent = `Selesai · ${cfg.tahun_hijriah || '1448 H'}`;
+        cdBanner.classList.add('hidden');
+      } else {
+        badgeEl.textContent = `${cfg.tahun_hijriah || '1448 H'}`;
+        cdBanner.classList.add('hidden');
+      }
+
+      // Populate select hari
       populateDaySelect('filterHari', maxH, curDay);
       populateDaySelect('logHari', maxH, curDay);
       populateDaySelect('filterLogHari', maxH, '', 'Semua Hari');
@@ -714,11 +777,9 @@
       const unitFilter = document.getElementById('filterUnit').value;
       const q = document.getElementById('filterCari').value.trim().toLowerCase();
 
-      // Index logs by `${idPeserta}_${hariKe}`
       const logMap = {};
       state.logs.forEach(l => { logMap[`${l.idPeserta}_${l.hariKe}`] = l; });
 
-      // Global KPI
       const totalP = state.peserta.length;
       const doneToday = state.peserta.filter(p => {
         const lg = logMap[`${p.id}_${hariAktif}`];
@@ -743,7 +804,6 @@
       document.getElementById('kpiTotalHal').textContent = `${sumHal} halaman tercatat`;
       document.getElementById('kpiAvgBulan').textContent = `${avgBulan}%`;
 
-      // Filtered list
       const filtered = state.peserta
         .filter(p => !unitFilter || p.unit === unitFilter)
         .filter(p => !q || p.nama.toLowerCase().includes(q) || p.unit.toLowerCase().includes(q));
@@ -787,7 +847,7 @@
             ? 'bg-amber-400 text-amber-950'
             : 'bg-slate-200 text-slate-500';
           const ring = d === hariAktif ? 'ring-2 ring-emerald-900 ring-offset-1' : '';
-          cells += `<button onclick="quickInput('${esc(p.id)}', ${d})" title="Hari ke-${d}: ${lg ? lg.status + ' (' + lg.halaman + ' hal)' : 'Belum lapor'}"
+          cells += `<button onclick="quickInput('${esc(p.id)}', ${d})" title="Hari ke-${d}: ${lg ? esc(lg.status) + ' (' + lg.halaman + ' hal)' : 'Belum lapor'}"
             class="day-cell ${col} ${ring} w-6 h-6 shrink-0 rounded text-[10px] font-bold flex items-center justify-center">${d}</button>`;
         }
 
@@ -806,7 +866,6 @@
               </div>
             </div>
 
-            <!-- Progress bar bulanan -->
             <div>
               <div class="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
                 <span>${hitDays}/${maxH} hari tercapai (${pctBulan}%)</span>
@@ -817,7 +876,6 @@
               </div>
             </div>
 
-            <!-- Heatmap 30 Hari -->
             <div class="flex gap-1 overflow-x-auto pb-1 thin-scroll">${cells}</div>
           </div>
         `;
@@ -829,11 +887,9 @@
       const pid = document.getElementById('logPeserta').value;
       const p = state.peserta.find(x => x.id === pid);
       const hint = document.getElementById('logTargetHint');
-      if (p) {
-        hint.textContent = `Target: ${p.program} (${p.targetHalaman} halaman / ${p.targetJuz} juz per hari)`;
-      } else {
-        hint.textContent = '';
-      }
+      hint.textContent = p
+        ? `Target: ${p.program} (${p.targetHalaman} halaman / ${p.targetJuz} juz per hari)`
+        : '';
     }
 
     function onChangeLogHari() {
@@ -1047,7 +1103,9 @@
       }
     }
 
-    async function deletePesertaById(id, nama) {
+    async function deletePesertaById(id) {
+      const found = state.peserta.find(p => p.id === id);
+      const nama = found ? found.nama : 'peserta ini';
       if (!confirm(`Hapus peserta "${nama}" beserta seluruh riwayat laporannya?`)) return;
       try {
         await postGAS({ action: 'deletePeserta', id });
@@ -1071,13 +1129,13 @@
           <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${esc(p.program)}</span></td>
           <td class="px-3 py-2.5 text-xs text-slate-700">${p.targetHalaman} hal (${p.targetJuz} juz)</td>
           <td class="px-3 py-2.5 text-right">
-            <button onclick="deletePesertaById('${esc(p.id)}', '${esc(p.nama)}')" class="text-xs font-bold text-rose-600 hover:underline">Hapus</button>
+            <button onclick="deletePesertaById('${esc(p.id)}')" class="text-xs font-bold text-rose-600 hover:underline">Hapus</button>
           </td>
         </tr>
       `).join('');
     }
 
-    // ==================== LAPORAN & PENGATURAN ====================
+    // ==================== LAPORAN, WA, CSV & PENGATURAN ====================
     function getRekapPeserta() {
       const maxH = totalHariNum();
       return state.peserta.map(p => {
@@ -1094,7 +1152,6 @@
       const rekap = getRekapPeserta();
       const maxH = totalHariNum();
 
-      // Individu
       const rpBody = document.getElementById('rekapPesertaBody');
       if (!rekap.length) {
         rpBody.innerHTML = `<tr><td colspan="8" class="text-center text-slate-400 py-6 text-xs">Belum ada data untuk direkap.</td></tr>`;
@@ -1113,7 +1170,6 @@
         `).join('');
       }
 
-      // Per Unit Kerja
       const unitMap = {};
       rekap.forEach(r => {
         if (!unitMap[r.unit]) unitMap[r.unit] = { unit: r.unit, count: 0, sumJuz: 0, sumHal: 0, sumPct: 0 };
@@ -1136,6 +1192,77 @@
             <td class="px-3 py-2 text-right font-extrabold text-emerald-800">${Math.round(u.sumPct / u.count)}%</td>
           </tr>
         `).join('');
+      }
+    }
+
+    async function copyWaRecap() {
+      const cfg = state.config;
+      const hariAktif = Number(document.getElementById('filterHari').value) || 1;
+      const tglHari = formatTanggalIndo_(getDateForRamadanDay(hariAktif));
+      const info = getRamadanPhase();
+
+      const logMap = {};
+      state.logs.forEach(l => {
+        if (Number(l.hariKe) === hariAktif) logMap[l.idPeserta] = l;
+      });
+
+      const doneList = [];
+      const partialList = [];
+      const pendingList = [];
+
+      state.peserta.forEach(p => {
+        const lg = logMap[p.id];
+        if (lg && lg.status === 'Tercapai') {
+          doneList.push(`- ${p.nama} (${p.unit}): ${lg.halaman} hal`);
+        } else if (lg && lg.status === 'Sebagian') {
+          partialList.push(`- ${p.nama} (${p.unit}): ${lg.halaman} hal`);
+        } else {
+          pendingList.push(`- ${p.nama} (${p.unit})`);
+        }
+      });
+
+      const sumJuz = state.logs.reduce((acc, l) => acc + (Number(l.juz) || 0), 0);
+      const totalP = state.peserta.length;
+      const pct = totalP ? Math.round((doneList.length / totalP) * 100) : 0;
+
+      const lines = [
+        `*${(cfg.judul_app || 'Tracker Target Ramadan').toUpperCase()} — ${cfg.tahun_hijriah || '1448 H'}*`,
+        `${cfg.nama_instansi || 'Kantor Kementerian Agama Kab. Pohuwato'}`,
+        info.phase === 'before'
+          ? `Status: Persiapan (H-${info.daysLeft} menuju estimasi 1 Ramadan)`
+          : `Hari ke-${hariAktif}${tglHari ? ' (' + tglHari + ')' : ''}`,
+        ``,
+        `Total Peserta: ${totalP}`,
+        `Tercapai: ${doneList.length}/${totalP} (${pct}%)`,
+        `Sebagian: ${partialList.length} | Belum Lapor: ${pendingList.length}`,
+        `Total Tilawah Kolektif: ${sumJuz.toFixed(1).replace(/\.0$/, '')} Juz`
+      ];
+
+      if (doneList.length) {
+        lines.push('', '*Sudah Tercapai:*', ...doneList.slice(0, 25));
+        if (doneList.length > 25) lines.push(`...dan ${doneList.length - 25} peserta lainnya`);
+      }
+      if (partialList.length) {
+        lines.push('', '*Progres Sebagian:*', ...partialList.slice(0, 15));
+      }
+      if (pendingList.length && pendingList.length <= 20) {
+        lines.push('', '*Belum Lapor:*', ...pendingList);
+      }
+
+      const text = lines.join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Rekap WA berhasil disalin!');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Rekap WA berhasil disalin!');
       }
     }
 
@@ -1164,6 +1291,7 @@
 
     async function submitConfig(e) {
       e.preventDefault();
+      const btn = document.getElementById('btnSaveConfig');
       const cfg = {
         nama_instansi: document.getElementById('cfgInstansi').value.trim(),
         judul_app: document.getElementById('cfgJudul').value.trim(),
@@ -1172,11 +1300,19 @@
         total_hari: document.getElementById('cfgTotalHari').value,
         target_tambahan_opsi: document.getElementById('cfgExtraOpsi').value.trim()
       };
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
       try {
         await postGAS({ action: 'saveConfig', config: cfg });
+        if (!document.getElementById('logId').value) {
+          document.getElementById('logTanggal').value = getDateForRamadanDay(Number(document.getElementById('logHari').value) || 1);
+        }
         showToast('Pengaturan berhasil disimpan!');
       } catch (err) {
         showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Pengaturan ke Spreadsheet';
       }
     }
 
