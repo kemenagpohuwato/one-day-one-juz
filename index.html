@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Tracker Target Ramadan — Kemenag Kab. Pohuwato</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    body { background: #f3f6f4; color: #0f172a; }
+    .day-cell { transition: transform 0.12s ease; }
+    .day-cell:hover { transform: scale(1.15); z-index: 5; }
+    .glass-nav { backdrop-filter: blur(12px); background: rgba(255,255,255,0.92); }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .print-show { display: block !important; }
+      .shadow, .shadow-sm, .shadow-md { box-shadow: none !important; }
+      .border { border-color: #cbd5e1 !important; }
+    }
+    .print-show { display: none; }
+    /* Scrollbar rapi untuk heatmap mobile */
+    .thin-scroll::-webkit-scrollbar { height: 5px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+  </style>
+</head>
+<body class="min-h-screen pb-24 md:pb-10">
+
+  <!-- Kop Khusus Saat Cetak PDF -->
+  <div class="print-show text-center border-b-2 border-emerald-800 pb-3 mb-5 px-4">
+    <p class="text-xs font-semibold uppercase tracking-widest text-emerald-800">Kementerian Agama Republik Indonesia</p>
+    <h1 class="text-lg font-extrabold text-slate-900" id="printInstansi">Kantor Kementerian Agama Kab. Pohuwato</h1>
+    <p class="text-sm text-slate-600" id="printSubtitle">Laporan Rekap Tracker Target Ramadan</p>
+  </div>
+
+  <!-- Header Utama -->
+  <header class="bg-emerald-900 text-white shadow-md no-print sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Ikon Geometris / Bulan Sabit -->
+        <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12.3 2a10 10 0 1 0 9.65 12.63 8 8 0 0 1-9.58-12.56A10 10 0 0 0 12.3 2Z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 id="hdrJudul" class="text-base md:text-lg font-extrabold leading-tight truncate">Tracker Target Ramadan</h1>
+          <p id="hdrInstansi" class="text-[11px] md:text-xs text-emerald-200 truncate">Kantor Kementerian Agama Kab. Pohuwato</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="hdrBadgeHari" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400 text-emerald-950">
+          1448 H
+        </span>
+        <button id="btnRefresh" onclick="loadAllData()" title="Muat ulang data" class="p-2 rounded-lg bg-emerald-800 hover:bg-emerald-700 transition">
+          <svg id="iconRefresh" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+        <div id="connPill" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-950/60 border border-emerald-700">
+          <span id="connDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="connText" class="hidden sm:inline">Menunggu</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigasi Tab Desktop -->
+    <nav class="hidden md:block bg-emerald-950/40 border-t border-emerald-800/80">
+      <div class="max-w-6xl mx-auto px-4 flex gap-1">
+        <button data-tab="pantau" onclick="switchTab('pantau')" class="nav-btn px-4 py-2.5 text-sm font-semibold border-b-2 transition">Papan Pantau</button>
+        <button data-tab="input" onclick="switchTab('input')" class="nav-btn px-4 py-2.5 text-sm font-semibold border-b-2 transition">Input Harian</button>
+        <button data-tab="peserta" onclick="switchTab('peserta')" class="nav-btn px-4 py-2.5 text-sm font-semibold border-b-2 transition">Peserta</button>
+        <button data-tab="laporan" onclick="switchTab('laporan')" class="nav-btn px-4 py-2.5 text-sm font-semibold border-b-2 transition">Laporan &amp; Pengaturan</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Banner Status Koneksi (Hanya muncul bila belum setup / gagal fetch sungguhan) -->
+  <div id="alertBanner" class="hidden max-w-6xl mx-auto px-4 mt-3 no-print">
+    <div id="alertInner" class="rounded-xl p-3 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 border"></div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="fixed top-16 right-4 z-50 hidden max-w-sm rounded-xl shadow-lg px-4 py-3 text-sm font-semibold text-white"></div>
+
+  <!-- Konten Utama -->
+  <main class="max-w-6xl mx-auto px-4 mt-5 space-y-5">
+
+    <!-- ================= TAB 1: PAPAN PANTAU ================= -->
+    <section id="tab-pantau" class="tab-panel space-y-4">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Total Peserta</p>
+          <p id="kpiPeserta" class="text-2xl font-extrabold text-emerald-900 mt-1">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Terdaftar aktif</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Tercapai Hari ke-<span id="kpiHariLabel">1</span></p>
+          <p id="kpiTercapaiHari" class="text-2xl font-extrabold text-emerald-600 mt-1">0%</p>
+          <p id="kpiTercapaiSub" class="text-[11px] text-slate-400 mt-0.5">0 dari 0 peserta</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Total Tilawah Kolektif</p>
+          <p id="kpiTotalJuz" class="text-2xl font-extrabold text-amber-600 mt-1">0 Juz</p>
+          <p id="kpiTotalHal" class="text-[11px] text-slate-400 mt-0.5">0 halaman tercatat</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Progres Bulan Ini</p>
+          <p id="kpiAvgBulan" class="text-2xl font-extrabold text-slate-800 mt-1">0%</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Rata-rata kepatuhan</p>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center no-print">
+        <div class="flex items-center gap-2 shrink-0">
+          <label class="text-xs font-semibold text-slate-600 whitespace-nowrap">Hari ke-</label>
+          <select id="filterHari" onchange="renderDashboard()" class="rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-bold text-emerald-900 bg-emerald-50/60 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+        <select id="filterUnit" onchange="renderDashboard()" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="">Semua Unit Kerja</option>
+        </select>
+        <input id="filterCari" type="text" oninput="renderDashboard()" placeholder="Cari nama pegawai..." class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <button onclick="switchTab('input')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold px-4 py-2 rounded-lg transition whitespace-nowrap">
+          + Lapor Tilawah
+        </button>
+      </div>
+
+      <!-- Legenda Heatmap -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 px-1">
+        <span class="font-semibold">Ketuk kotak hari (1–<span id="lblTotalHari">30</span>) untuk input atau ubah laporan:</span>
+        <div class="flex items-center gap-3">
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Tercapai</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span> Sebagian</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-200 inline-block"></span> Belum</span>
+        </div>
+      </div>
+
+      <!-- Daftar Kartu Peserta / Heatmap -->
+      <div id="dashboardList" class="space-y-3"></div>
+    </section>
+
+    <!-- ================= TAB 2: INPUT HARIAN ================= -->
+    <section id="tab-input" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900" id="formLogTitle">Catat Target Harian</h2>
+            <p class="text-xs text-slate-500">Data langsung tersimpan ke Google Sheets (mode timpa otomatis bila peserta &amp; hari yang sama sudah terisi).</p>
+          </div>
+          <button id="btnCancelEdit" onclick="resetLogForm()" class="hidden text-xs font-semibold text-rose-600 hover:underline">Batal Edit</button>
+        </div>
+
+        <form id="formLog" onsubmit="submitLog(event)" class="space-y-4">
+          <input type="hidden" id="logId" />
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div class="md:col-span-1">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Peserta *</label>
+              <select id="logPeserta" required onchange="onSelectLogPeserta()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"></select>
+              <p id="logTargetHint" class="text-[11px] text-emerald-700 font-semibold mt-1"></p>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Hari Ramadan ke- *</label>
+              <select id="logHari" required onchange="onChangeLogHari()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal *</label>
+              <input id="logTanggal" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <!-- Tombol Centang Cepat -->
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-bold text-emerald-900">Input Cepat Target Harian</p>
+              <p class="text-[11px] text-emerald-700">Isi otomatis sesuai program peserta (1 Juz = 20 halaman).</p>
+            </div>
+            <button type="button" onclick="fillTargetPenuh()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">
+              &#10003; Target Hari Ini Tercapai
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Jumlah Halaman</label>
+              <input id="logHalaman" type="number" step="0.5" min="0" max="604" value="0" oninput="syncJuzFromHal()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Setara Juz</label>
+              <input id="logJuz" type="number" step="0.05" min="0" max="30" value="0" oninput="syncHalFromJuz()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Surah / Ayat Terakhir</label>
+              <input id="logSurah" type="text" placeholder="cth: Al-Baqarah: 141" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-2">Checklist Ibadah Tambahan (Opsional)</label>
+            <div id="extraTargetBoxes" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Catatan (Opsional)</label>
+            <input id="logCatatan" type="text" placeholder="Misal: Dilanjut bakda Subuh" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <button id="btnSubmitLog" type="submit" class="w-full sm:w-auto bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm px-6 py-3 rounded-xl transition shadow-sm">
+            Simpan Laporan Harian
+          </button>
+        </form>
+      </div>
+
+      <!-- Riwayat Log Terbaru -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 class="text-base font-extrabold text-slate-900">Riwayat Laporan Terbaru</h3>
+          <select id="filterLogHari" onchange="renderLogTable()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold">
+            <option value="">Semua Hari</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+              <tr>
+                <th class="px-3 py-2.5 rounded-tl-lg">Hari</th>
+                <th class="px-3 py-2.5">Peserta</th>
+                <th class="px-3 py-2.5">Capaian</th>
+                <th class="px-3 py-2.5">Surah / Ibadah</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-3 py-2.5 text-right rounded-tr-lg">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="logTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: KELOLA PESERTA ================= -->
+    <section id="tab-peserta" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <h2 class="text-lg font-extrabold text-slate-900 mb-1">Tambah Peserta Baru</h2>
+        <p class="text-xs text-slate-500 mb-4">Input langsung dari aplikasi ini tanpa membuka Google Sheets.</p>
+
+        <form id="formPeserta" onsubmit="submitPeserta(event)" class="space-y-3.5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap *</label>
+              <input id="pNama" required type="text" placeholder="Nama pegawai / peserta" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Unit Kerja / Seksi / KUA / Madrasah *</label>
+              <input id="pUnit" required type="text" list="listUnitKemenag" placeholder="Pilih atau ketik unit kerja" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <datalist id="listUnitKemenag">
+                <option value="Subbag Tata Usaha"></option>
+                <option value="Seksi Pendidikan Islam (Pendis)"></option>
+                <option value="Seksi Bimas Islam"></option>
+                <option value="Seksi PHU"></option>
+                <option value="Penyelenggara Zawa"></option>
+                <option value="KUA Kecamatan"></option>
+                <option value="Madrasah (MIN / MTsN / MAN)"></option>
+                <option value="DWP Kemenag Kab. Pohuwato"></option>
+              </datalist>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Program Target Harian</label>
+              <select id="pProgram" onchange="onChangeProgram()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="1 Juz/Hari">One Day One Juz (1 Juz / 20 Hal)</option>
+                <option value="1 Halaman/Hari" selected>One Day One Page (1 Halaman)</option>
+                <option value="2 Halaman/Hari">One Day Two Pages (2 Halaman)</option>
+                <option value="0.5 Juz/Hari">Setengah Juz/Hari (10 Halaman)</option>
+                <option value="Custom">Custom (Atur Sendiri)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Target Halaman / Hari</label>
+              <input id="pTargetHal" type="number" step="0.5" min="0.5" value="1" oninput="syncPTargetJuz()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Setara Target Juz / Hari</label>
+              <input id="pTargetJuz" type="number" step="0.05" min="0.05" value="0.05" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <button id="btnAddPeserta" type="submit" class="bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm px-6 py-2.5 rounded-xl transition">
+            + Tambahkan Peserta
+          </button>
+        </form>
+      </div>
+
+      <!-- Tabel Peserta -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-slate-900">Daftar Peserta (<span id="countPeserta">0</span>)</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+              <tr>
+                <th class="px-3 py-2.5">Nama</th>
+                <th class="px-3 py-2.5">Unit Kerja</th>
+                <th class="px-3 py-2.5">Program</th>
+                <th class="px-3 py-2.5">Target / Hari</th>
+                <th class="px-3 py-2.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="pesertaTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: LAPORAN & PENGATURAN ================= -->
+    <section id="tab-laporan" class="tab-panel hidden space-y-5">
+      <!-- Tombol Export -->
+      <div class="flex flex-wrap items-center justify-between gap-3 no-print">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Rekap Laporan Target Ramadan</h2>
+          <p class="text-xs text-slate-500">Ringkasan capaian individu dan satuan kerja siap unduh atau cetak.</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportCSV()" class="bg-white hover:bg-slate-50 text-emerald-900 border border-emerald-700 text-xs font-bold px-3.5 py-2 rounded-lg transition">
+            Unduh CSV (Excel)
+          </button>
+          <button onclick="window.print()" class="bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">
+            Cetak / Simpan PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Rekap Unit Kerja -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <h3 class="text-sm font-extrabold text-emerald-900 uppercase tracking-wide mb-3">Rekap per Unit Kerja</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+              <tr>
+                <th class="px-3 py-2">Unit Kerja</th>
+                <th class="px-3 py-2 text-center">Peserta</th>
+                <th class="px-3 py-2 text-center">Total Juz</th>
+                <th class="px-3 py-2 text-center">Total Hal</th>
+                <th class="px-3 py-2 text-right">Rata-rata Capaian</th>
+              </tr>
+            </thead>
+            <tbody id="rekapUnitBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Rekap Individu -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <h3 class="text-sm font-extrabold text-emerald-900 uppercase tracking-wide mb-3">Rekap per Peserta</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+              <tr>
+                <th class="px-3 py-2">#</th>
+                <th class="px-3 py-2">Nama</th>
+                <th class="px-3 py-2">Unit</th>
+                <th class="px-3 py-2">Program</th>
+                <th class="px-3 py-2 text-center">Hari Tercapai</th>
+                <th class="px-3 py-2 text-center">Total Juz</th>
+                <th class="px-3 py-2 text-center">Total Hal</th>
+                <th class="px-3 py-2 text-right">% Target Bulan</th>
+              </tr>
+            </thead>
+            <tbody id="rekapPesertaBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pengaturan Ramadan (tersimpan di Google Sheets) -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm no-print">
+        <h3 class="text-base font-extrabold text-slate-900 mb-1">Pengaturan Ramadan &amp; Instansi</h3>
+        <p class="text-xs text-slate-500 mb-4">Disimpan ke sheet <code>Konfigurasi</code>. Kosongkan Tanggal 1 Ramadan bila belum ditetapkan resmi.</p>
+        <form onsubmit="submitConfig(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nama Instansi</label>
+            <input id="cfgInstansi" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Judul Aplikasi</label>
+            <input id="cfgJudul" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tahun Hijriah</label>
+            <input id="cfgHijriah" type="text" placeholder="1448 H" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal 1 Ramadan (Sesuai Sidang Isbat)</label>
+            <input id="cfgTglMulai" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Jumlah Hari (29 atau 30)</label>
+            <select id="cfgTotalHari" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="30">30 Hari</option>
+              <option value="29">29 Hari</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Opsi Ibadah Tambahan (pisahkan koma)</label>
+            <input id="cfgExtraOpsi" type="text" placeholder="Shalat Dhuha,Tarawih,Sedekah" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="md:col-span-2">
+            <button type="submit" class="bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition">
+              Simpan Pengaturan ke Spreadsheet
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Koneksi URL Web App GAS -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm no-print">
+        <h3 class="text-base font-extrabold text-slate-900 mb-1">Koneksi Google Apps Script (Web App URL)</h3>
+        <p class="text-xs text-slate-500 mb-3">
+          Untuk pemakaian seluruh pegawai kantor, tempel URL ini secara permanen ke konstanta <code>DEFAULT_GAS_URL</code> di dalam file <code>index.html</code> GitHub Pages Anda.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="inputGasUrl" type="url" placeholder="https://script.google.com/macros/s/..../exec" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+          <button onclick="saveGasUrlLocal()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">Simpan &amp; Hubungkan</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Navigasi Bawah Khusus Mobile -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 glass-nav border-t border-slate-200 z-40 no-print">
+    <div class="grid grid-cols-4 text-center py-1.5">
+      <button data-tab="pantau" onclick="switchTab('pantau')" class="mob-btn flex flex-col items-center py-1 text-[11px] font-semibold">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+        Pantau
+      </button>
+      <button data-tab="input" onclick="switchTab('input')" class="mob-btn flex flex-col items-center py-1 text-[11px] font-semibold">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        Input
+      </button>
+      <button data-tab="peserta" onclick="switchTab('peserta')" class="mob-btn flex flex-col items-center py-1 text-[11px] font-semibold">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-4a4 4 0 11-8 0 4 4 0 018 0zm6 3a3 3 0 100-6 3 3 0 000 6z"/></svg>
+        Peserta
+      </button>
+      <button data-tab="laporan" onclick="switchTab('laporan')" class="mob-btn flex flex-col items-center py-1 text-[11px] font-semibold">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        Laporan
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // TEMPEL URL WEB APP GAS BARU ANDA DI SINI SETELAH DEPLOY
+    // =========================================================================
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyhWL8dQ4mt11SFXGsJz20ygUGuUphbHC_IYkqLKSGEYDkvywt_fzDC5AOfMUnAmWG1og/exec";
+
+    const STORAGE_KEY_URL = 'kemenag_ramadan_gas_url';
+    let state = {
+      gasUrl: DEFAULT_GAS_URL || localStorage.getItem(STORAGE_KEY_URL) || '',
+      activeTab: 'pantau',
+      config: {
+        nama_instansi: 'Kantor Kementerian Agama Kab. Pohuwato',
+        judul_app: 'Tracker Target Ramadan',
+        tahun_hijriah: '1448 H',
+        tgl_mulai: '',
+        total_hari: '30',
+        target_tambahan_opsi: 'Shalat Dhuha,Tarawih,Sedekah'
+      },
+      peserta: [],
+      logs: []
+    };
+
+    // ==================== UTILITAS ====================
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed top-16 right-4 z-50 max-w-sm rounded-xl shadow-lg px-4 py-3 text-sm font-semibold text-white ' +
+        (type === 'error' ? 'bg-rose-600' : type === 'warn' ? 'bg-amber-600' : 'bg-emerald-700');
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function setConnStatus(mode, text, detailHtml = '') {
+      const dot = document.getElementById('connDot');
+      const txt = document.getElementById('connText');
+      const banner = document.getElementById('alertBanner');
+      const inner = document.getElementById('alertInner');
+
+      txt.textContent = text;
+      if (mode === 'ok') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        banner.classList.add('hidden');
+      } else if (mode === 'loading') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
+      } else if (mode === 'unconfigured') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        banner.classList.remove('hidden');
+        inner.className = 'rounded-xl p-3 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-amber-50 border-amber-300 text-amber-900';
+        inner.innerHTML = `<span><strong>Belum terhubung:</strong> ${esc(detailHtml || 'URL Web App GAS belum diisi.')}</span>
+          <button onclick="switchTab('laporan')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shrink-0">Isi URL GAS</button>`;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+        banner.classList.remove('hidden');
+        inner.className = 'rounded-xl p-3 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-rose-50 border-rose-300 text-rose-900';
+        inner.innerHTML = `<span><strong>Gagal memuat data dari GAS:</strong> ${esc(detailHtml)}</span>
+          <button onclick="loadAllData()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shrink-0">Coba Lagi</button>`;
+      }
+    }
+
+    function totalHariNum() {
+      return Number(state.config.total_hari) === 29 ? 29 : 30;
+    }
+
+    function getTodayLocalStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getDateForRamadanDay(hariKe) {
+      if (!state.config.tgl_mulai) return getTodayLocalStr();
+      const parts = state.config.tgl_mulai.split('-').map(Number);
+      if (parts.length !== 3) return getTodayLocalStr();
+      const dt = new Date(parts[0], parts[1] - 1, parts[2] + (hariKe - 1));
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function getCurrentRamadanDay() {
+      if (!state.config.tgl_mulai) return 1;
+      const parts = state.config.tgl_mulai.split('-').map(Number);
+      if (parts.length !== 3) return 1;
+      const start = new Date(parts[0], parts[1] - 1, parts[2]);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diff = Math.floor((today - start) / 86400000) + 1;
+      const maxH = totalHariNum();
+      if (diff < 1) return 1;
+      if (diff > maxH) return maxH;
+      return diff;
+    }
+
+    // ==================== API GAS (ANTI-CORS) ====================
+    async function loadAllData() {
+      if (!state.gasUrl) {
+        setConnStatus('unconfigured', 'Belum Set', 'Masukkan URL Web App GAS di menu Laporan & Pengaturan atau konstanta DEFAULT_GAS_URL.');
+        hydrateUI();
+        return;
+      }
+      setConnStatus('loading', 'Memuat...');
+      document.getElementById('iconRefresh').classList.add('animate-spin');
+      try {
+        const res = await fetch(`${state.gasUrl}?action=getAll&_t=${Date.now()}`, { redirect: 'follow' });
+        if (!res.ok) throw new Error(`HTTP ${res.status} — pastikan akses deployment adalah "Anyone".`);
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Respons tidak valid dari Apps Script.');
+        applyServerData(json);
+        setConnStatus('ok', 'Terhubung');
+      } catch (err) {
+        setConnStatus('error', 'Error', err.message + ' (Pastikan deployment GAS diset Execute as: Me dan Who has access: Anyone).');
+      } finally {
+        document.getElementById('iconRefresh').classList.remove('animate-spin');
+      }
+    }
+
+    async function postGAS(payload) {
+      if (!state.gasUrl) {
+        showToast('Isi URL Web App GAS terlebih dahulu.', 'error');
+        switchTab('laporan');
+        return null;
+      }
+      const res = await fetch(state.gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow'
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Operasi gagal.');
+      if (json.data) applyServerData(json.data);
+      return json;
+    }
+
+    function applyServerData(json) {
+      state.config = { ...state.config, ...(json.config || {}) };
+      state.peserta = Array.isArray(json.peserta) ? json.peserta : [];
+      state.logs = Array.isArray(json.logs) ? json.logs : [];
+      hydrateUI();
+    }
+
+    // ==================== NAVIGASI ====================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = 'nav-btn px-4 py-2.5 text-sm font-semibold border-b-2 transition ' +
+          (active ? 'border-amber-400 text-amber-300' : 'border-transparent text-emerald-100 hover:text-white');
+      });
+      document.querySelectorAll('.mob-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = 'mob-btn flex flex-col items-center py-1 text-[11px] font-semibold ' +
+          (active ? 'text-emerald-800' : 'text-slate-400');
+      });
+    }
+
+    // ==================== RENDER UTAMA ====================
+    function hydrateUI() {
+      const cfg = state.config;
+      const maxH = totalHariNum();
+
+      document.getElementById('hdrJudul').textContent = cfg.judul_app || 'Tracker Target Ramadan';
+      document.getElementById('hdrInstansi').textContent = cfg.nama_instansi || 'Kantor Kementerian Agama Kab. Pohuwato';
+      document.getElementById('printInstansi').textContent = cfg.nama_instansi || 'Kantor Kementerian Agama Kab. Pohuwato';
+      document.getElementById('printSubtitle').textContent = `${cfg.judul_app || 'Tracker Target Ramadan'} — ${cfg.tahun_hijriah || '1448 H'}`;
+      document.getElementById('lblTotalHari').textContent = maxH;
+
+      const curDay = getCurrentRamadanDay();
+      document.getElementById('hdrBadgeHari').textContent = cfg.tgl_mulai
+        ? `Hari ke-${curDay} · ${cfg.tahun_hijriah || ''}`
+        : `${cfg.tahun_hijriah || '1448 H'}`;
+
+      // Populate select hari (preserve current selection if valid)
+      populateDaySelect('filterHari', maxH, curDay);
+      populateDaySelect('logHari', maxH, curDay);
+      populateDaySelect('filterLogHari', maxH, '', 'Semua Hari');
+
+      // Populate Unit filter
+      const selUnit = document.getElementById('filterUnit');
+      const prevUnit = selUnit.value;
+      const units = [...new Set(state.peserta.map(p => p.unit).filter(Boolean))].sort();
+      selUnit.innerHTML = `<option value="">Semua Unit Kerja</option>` +
+        units.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
+      if (units.includes(prevUnit)) selUnit.value = prevUnit;
+
+      // Populate Peserta dropdown di Form Input
+      const selLP = document.getElementById('logPeserta');
+      const prevLP = selLP.value;
+      selLP.innerHTML = state.peserta.length
+        ? state.peserta.map(p => `<option value="${esc(p.id)}">${esc(p.nama)} — ${esc(p.unit)}</option>`).join('')
+        : `<option value="">(Belum ada peserta — tambah di tab Peserta)</option>`;
+      if (state.peserta.some(p => p.id === prevLP)) selLP.value = prevLP;
+      onSelectLogPeserta();
+
+      // Checkbox ibadah tambahan
+      const opts = (cfg.target_tambahan_opsi || '').split(',').map(s => s.trim()).filter(Boolean);
+      document.getElementById('extraTargetBoxes').innerHTML = opts.map(o => `
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold cursor-pointer hover:bg-emerald-50">
+          <input type="checkbox" class="extra-chk accent-emerald-700" value="${esc(o)}" />
+          ${esc(o)}
+        </label>
+      `).join('');
+
+      // Form Pengaturan
+      document.getElementById('cfgInstansi').value = cfg.nama_instansi || '';
+      document.getElementById('cfgJudul').value = cfg.judul_app || '';
+      document.getElementById('cfgHijriah').value = cfg.tahun_hijriah || '';
+      document.getElementById('cfgTglMulai').value = cfg.tgl_mulai || '';
+      document.getElementById('cfgTotalHari').value = String(maxH);
+      document.getElementById('cfgExtraOpsi').value = cfg.target_tambahan_opsi || '';
+      document.getElementById('inputGasUrl').value = state.gasUrl || '';
+
+      if (!document.getElementById('logTanggal').value) {
+        document.getElementById('logTanggal').value = getDateForRamadanDay(Number(document.getElementById('logHari').value) || 1);
+      }
+
+      renderDashboard();
+      renderLogTable();
+      renderPesertaTable();
+      renderLaporan();
+    }
+
+    function populateDaySelect(id, maxH, defaultVal, emptyLabel = '') {
+      const el = document.getElementById(id);
+      const prev = el.value;
+      let html = emptyLabel ? `<option value="">${esc(emptyLabel)}</option>` : '';
+      for (let d = 1; d <= maxH; d++) {
+        html += `<option value="${d}">Hari ke-${d}</option>`;
+      }
+      el.innerHTML = html;
+      if (prev && (prev === '' || Number(prev) <= maxH)) {
+        el.value = prev;
+      } else {
+        el.value = String(defaultVal);
+      }
+    }
+
+    // ==================== RENDER DASHBOARD ====================
+    function renderDashboard() {
+      const maxH = totalHariNum();
+      const hariAktif = Number(document.getElementById('filterHari').value) || 1;
+      const unitFilter = document.getElementById('filterUnit').value;
+      const q = document.getElementById('filterCari').value.trim().toLowerCase();
+
+      // Index logs by `${idPeserta}_${hariKe}`
+      const logMap = {};
+      state.logs.forEach(l => { logMap[`${l.idPeserta}_${l.hariKe}`] = l; });
+
+      // Global KPI
+      const totalP = state.peserta.length;
+      const doneToday = state.peserta.filter(p => {
+        const lg = logMap[`${p.id}_${hariAktif}`];
+        return lg && lg.status === 'Tercapai';
+      }).length;
+      const pctToday = totalP ? Math.round((doneToday / totalP) * 100) : 0;
+      const sumJuz = state.logs.reduce((acc, l) => acc + (Number(l.juz) || 0), 0);
+      const sumHal = state.logs.reduce((acc, l) => acc + (Number(l.halaman) || 0), 0);
+
+      let avgSum = 0;
+      state.peserta.forEach(p => {
+        const hitDays = state.logs.filter(l => l.idPeserta === p.id && l.status === 'Tercapai').length;
+        avgSum += (hitDays / maxH) * 100;
+      });
+      const avgBulan = totalP ? Math.round(avgSum / totalP) : 0;
+
+      document.getElementById('kpiPeserta').textContent = totalP;
+      document.getElementById('kpiHariLabel').textContent = hariAktif;
+      document.getElementById('kpiTercapaiHari').textContent = `${pctToday}%`;
+      document.getElementById('kpiTercapaiSub').textContent = `${doneToday} dari ${totalP} peserta`;
+      document.getElementById('kpiTotalJuz').textContent = `${sumJuz.toFixed(1).replace(/\.0$/, '')} Juz`;
+      document.getElementById('kpiTotalHal').textContent = `${sumHal} halaman tercatat`;
+      document.getElementById('kpiAvgBulan').textContent = `${avgBulan}%`;
+
+      // Filtered list
+      const filtered = state.peserta
+        .filter(p => !unitFilter || p.unit === unitFilter)
+        .filter(p => !q || p.nama.toLowerCase().includes(q) || p.unit.toLowerCase().includes(q));
+
+      const container = document.getElementById('dashboardList');
+      if (!state.peserta.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200">
+          <p class="text-sm font-bold text-slate-700">Belum ada peserta terdaftar.</p>
+          <p class="text-xs text-slate-500 mt-1">Tambahkan peserta pertama melalui menu Peserta.</p>
+          <button onclick="switchTab('peserta')" class="mt-3 bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-lg">+ Tambah Peserta</button>
+        </div>`;
+        return;
+      }
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 border border-slate-200">Tidak ada peserta yang cocok dengan filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(p => {
+        const todayLog = logMap[`${p.id}_${hariAktif}`];
+        const statusHari = todayLog ? todayLog.status : 'Belum';
+        const badgeCls = statusHari === 'Tercapai'
+          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+          : statusHari === 'Sebagian'
+          ? 'bg-amber-100 text-amber-800 border-amber-200'
+          : 'bg-slate-100 text-slate-600 border-slate-200';
+
+        const pLogs = state.logs.filter(l => l.idPeserta === p.id);
+        const totalHal = pLogs.reduce((a, b) => a + (Number(b.halaman) || 0), 0);
+        const totalJuz = pLogs.reduce((a, b) => a + (Number(b.juz) || 0), 0);
+        const hitDays = pLogs.filter(l => l.status === 'Tercapai').length;
+        const pctBulan = Math.min(100, Math.round((hitDays / maxH) * 100));
+
+        let cells = '';
+        for (let d = 1; d <= maxH; d++) {
+          const lg = logMap[`${p.id}_${d}`];
+          const col = lg?.status === 'Tercapai'
+            ? 'bg-emerald-500 text-white'
+            : lg?.status === 'Sebagian'
+            ? 'bg-amber-400 text-amber-950'
+            : 'bg-slate-200 text-slate-500';
+          const ring = d === hariAktif ? 'ring-2 ring-emerald-900 ring-offset-1' : '';
+          cells += `<button onclick="quickInput('${esc(p.id)}', ${d})" title="Hari ke-${d}: ${lg ? lg.status + ' (' + lg.halaman + ' hal)' : 'Belum lapor'}"
+            class="day-cell ${col} ${ring} w-6 h-6 shrink-0 rounded text-[10px] font-bold flex items-center justify-center">${d}</button>`;
+        }
+
+        return `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="font-extrabold text-slate-900 text-sm md:text-base truncate">${esc(p.nama)}</h3>
+                <p class="text-xs text-slate-500">${esc(p.unit)} &middot; <span class="font-semibold text-emerald-700">${esc(p.program)}</span></p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">Hari ${hariAktif}: ${esc(statusHari)}</span>
+                <button onclick="quickInput('${esc(p.id)}', ${hariAktif})" class="text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
+                  ${todayLog ? 'Ubah' : '+ Catat'}
+                </button>
+              </div>
+            </div>
+
+            <!-- Progress bar bulanan -->
+            <div>
+              <div class="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                <span>${hitDays}/${maxH} hari tercapai (${pctBulan}%)</span>
+                <span>Total: ${totalJuz.toFixed(1).replace(/\.0$/, '')} Juz (${totalHal} hal)</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width:${pctBulan}%"></div>
+              </div>
+            </div>
+
+            <!-- Heatmap 30 Hari -->
+            <div class="flex gap-1 overflow-x-auto pb-1 thin-scroll">${cells}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== INPUT & LOG ====================
+    function onSelectLogPeserta() {
+      const pid = document.getElementById('logPeserta').value;
+      const p = state.peserta.find(x => x.id === pid);
+      const hint = document.getElementById('logTargetHint');
+      if (p) {
+        hint.textContent = `Target: ${p.program} (${p.targetHalaman} halaman / ${p.targetJuz} juz per hari)`;
+      } else {
+        hint.textContent = '';
+      }
+    }
+
+    function onChangeLogHari() {
+      const d = Number(document.getElementById('logHari').value) || 1;
+      document.getElementById('logTanggal').value = getDateForRamadanDay(d);
+    }
+
+    function fillTargetPenuh() {
+      const pid = document.getElementById('logPeserta').value;
+      const p = state.peserta.find(x => x.id === pid);
+      if (!p) return showToast('Pilih peserta terlebih dahulu.', 'warn');
+      document.getElementById('logHalaman').value = p.targetHalaman;
+      document.getElementById('logJuz').value = p.targetJuz;
+    }
+
+    function syncJuzFromHal() {
+      const hal = Number(document.getElementById('logHalaman').value) || 0;
+      document.getElementById('logJuz').value = Number((hal / 20).toFixed(2));
+    }
+
+    function syncHalFromJuz() {
+      const juz = Number(document.getElementById('logJuz').value) || 0;
+      document.getElementById('logHalaman').value = Number((juz * 20).toFixed(1));
+    }
+
+    function quickInput(pesertaId, hariKe) {
+      switchTab('input');
+      document.getElementById('logPeserta').value = pesertaId;
+      document.getElementById('logHari').value = String(hariKe);
+      document.getElementById('logTanggal').value = getDateForRamadanDay(hariKe);
+      onSelectLogPeserta();
+
+      const existing = state.logs.find(l => l.idPeserta === pesertaId && Number(l.hariKe) === Number(hariKe));
+      if (existing) {
+        loadLogIntoForm(existing);
+      } else {
+        document.getElementById('logId').value = '';
+        document.getElementById('formLogTitle').textContent = `Catat Target Harian (Hari ke-${hariKe})`;
+        document.getElementById('btnCancelEdit').classList.add('hidden');
+        fillTargetPenuh();
+        document.getElementById('logSurah').value = '';
+        document.getElementById('logCatatan').value = '';
+        document.querySelectorAll('.extra-chk').forEach(c => c.checked = false);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function loadLogIntoForm(l) {
+      document.getElementById('logId').value = l.id;
+      document.getElementById('logPeserta').value = l.idPeserta;
+      document.getElementById('logHari').value = String(l.hariKe);
+      document.getElementById('logTanggal').value = l.tanggal || getDateForRamadanDay(l.hariKe);
+      document.getElementById('logHalaman').value = l.halaman;
+      document.getElementById('logJuz').value = l.juz;
+      document.getElementById('logSurah').value = l.surahAyat || '';
+      document.getElementById('logCatatan').value = l.catatan || '';
+      const extras = (l.targetTambahan || '').split(',').map(s => s.trim());
+      document.querySelectorAll('.extra-chk').forEach(c => { c.checked = extras.includes(c.value); });
+      document.getElementById('formLogTitle').textContent = `Ubah Laporan — Hari ke-${l.hariKe}`;
+      document.getElementById('btnCancelEdit').classList.remove('hidden');
+      onSelectLogPeserta();
+    }
+
+    function resetLogForm() {
+      document.getElementById('logId').value = '';
+      document.getElementById('logHalaman').value = 0;
+      document.getElementById('logJuz').value = 0;
+      document.getElementById('logSurah').value = '';
+      document.getElementById('logCatatan').value = '';
+      document.querySelectorAll('.extra-chk').forEach(c => c.checked = false);
+      document.getElementById('formLogTitle').textContent = 'Catat Target Harian';
+      document.getElementById('btnCancelEdit').classList.add('hidden');
+    }
+
+    async function submitLog(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmitLog');
+      const extras = [...document.querySelectorAll('.extra-chk:checked')].map(c => c.value).join(', ');
+      const payload = {
+        action: 'saveLog',
+        idLog: document.getElementById('logId').value,
+        idPeserta: document.getElementById('logPeserta').value,
+        hariKe: Number(document.getElementById('logHari').value),
+        tanggal: document.getElementById('logTanggal').value,
+        halaman: Number(document.getElementById('logHalaman').value) || 0,
+        juz: Number(document.getElementById('logJuz').value) || 0,
+        surahAyat: document.getElementById('logSurah').value.trim(),
+        targetTambahan: extras,
+        catatan: document.getElementById('logCatatan').value.trim()
+      };
+      if (!payload.idPeserta) return showToast('Tambah peserta terlebih dahulu.', 'warn');
+
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      try {
+        const res = await postGAS(payload);
+        if (res) {
+          showToast(`Laporan disimpan (${res.status})!`);
+          resetLogForm();
+        }
+      } catch (err) {
+        showToast('Gagal menyimpan: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Laporan Harian';
+      }
+    }
+
+    function editLogById(id) {
+      const found = state.logs.find(l => l.id === id);
+      if (!found) return;
+      loadLogIntoForm(found);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteLogById(id) {
+      if (!confirm('Hapus laporan harian ini secara permanen?')) return;
+      try {
+        await postGAS({ action: 'deleteLog', id });
+        showToast('Laporan berhasil dihapus.');
+      } catch (err) {
+        showToast('Gagal menghapus: ' + err.message, 'error');
+      }
+    }
+
+    function renderLogTable() {
+      const fHari = document.getElementById('filterLogHari').value;
+      const body = document.getElementById('logTableBody');
+      const items = state.logs
+        .filter(l => !fHari || String(l.hariKe) === fHari)
+        .slice()
+        .sort((a, b) => (b.hariKe - a.hariKe) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+
+      if (!items.length) {
+        body.innerHTML = `<tr><td colspan="6" class="text-center text-slate-400 py-6 text-xs">Belum ada laporan tercatat.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = items.slice(0, 60).map(l => {
+        const stCls = l.status === 'Tercapai'
+          ? 'bg-emerald-100 text-emerald-800'
+          : l.status === 'Sebagian'
+          ? 'bg-amber-100 text-amber-800'
+          : 'bg-slate-100 text-slate-600';
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 whitespace-nowrap">
+            <span class="font-bold text-slate-800">H-${l.hariKe}</span>
+            <div class="text-[11px] text-slate-400">${esc(l.tanggal)}</div>
+          </td>
+          <td class="px-3 py-2.5 font-semibold text-slate-900">${esc(l.namaPeserta)}</td>
+          <td class="px-3 py-2.5 whitespace-nowrap">
+            <span class="font-bold">${l.halaman} hal</span>
+            <span class="text-xs text-slate-400">(${l.juz} juz)</span>
+          </td>
+          <td class="px-3 py-2.5 text-xs text-slate-600">
+            ${l.surahAyat ? `<div>${esc(l.surahAyat)}</div>` : ''}
+            ${l.targetTambahan ? `<div class="text-emerald-700">${esc(l.targetTambahan)}</div>` : ''}
+          </td>
+          <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${stCls}">${esc(l.status)}</span></td>
+          <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-2">
+            <button onclick="editLogById('${esc(l.id)}')" class="text-xs font-bold text-emerald-700 hover:underline">Edit</button>
+            <button onclick="deleteLogById('${esc(l.id)}')" class="text-xs font-bold text-rose-600 hover:underline">Hapus</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ==================== PESERTA ====================
+    function onChangeProgram() {
+      const val = document.getElementById('pProgram').value;
+      const map = {
+        '1 Juz/Hari': [20, 1],
+        '0.5 Juz/Hari': [10, 0.5],
+        '2 Halaman/Hari': [2, 0.1],
+        '1 Halaman/Hari': [1, 0.05]
+      };
+      if (map[val]) {
+        document.getElementById('pTargetHal').value = map[val][0];
+        document.getElementById('pTargetJuz').value = map[val][1];
+      }
+    }
+
+    function syncPTargetJuz() {
+      const hal = Number(document.getElementById('pTargetHal').value) || 0;
+      document.getElementById('pTargetJuz').value = Number((hal / 20).toFixed(2));
+      document.getElementById('pProgram').value = 'Custom';
+    }
+
+    async function submitPeserta(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnAddPeserta');
+      const payload = {
+        action: 'addPeserta',
+        nama: document.getElementById('pNama').value.trim(),
+        unit: document.getElementById('pUnit').value.trim(),
+        program: document.getElementById('pProgram').value,
+        targetHalaman: Number(document.getElementById('pTargetHal').value) || 1,
+        targetJuz: Number(document.getElementById('pTargetJuz').value) || 0.05
+      };
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      try {
+        await postGAS(payload);
+        document.getElementById('pNama').value = '';
+        showToast('Peserta berhasil ditambahkan!');
+      } catch (err) {
+        showToast('Gagal menambah peserta: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+ Tambahkan Peserta';
+      }
+    }
+
+    async function deletePesertaById(id, nama) {
+      if (!confirm(`Hapus peserta "${nama}" beserta seluruh riwayat laporannya?`)) return;
+      try {
+        await postGAS({ action: 'deletePeserta', id });
+        showToast('Peserta berhasil dihapus.');
+      } catch (err) {
+        showToast('Gagal menghapus peserta: ' + err.message, 'error');
+      }
+    }
+
+    function renderPesertaTable() {
+      document.getElementById('countPeserta').textContent = state.peserta.length;
+      const body = document.getElementById('pesertaTableBody');
+      if (!state.peserta.length) {
+        body.innerHTML = `<tr><td colspan="5" class="text-center text-slate-400 py-6 text-xs">Belum ada peserta terdaftar.</td></tr>`;
+        return;
+      }
+      body.innerHTML = state.peserta.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 font-bold text-slate-900">${esc(p.nama)}</td>
+          <td class="px-3 py-2.5 text-slate-600">${esc(p.unit)}</td>
+          <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${esc(p.program)}</span></td>
+          <td class="px-3 py-2.5 text-xs text-slate-700">${p.targetHalaman} hal (${p.targetJuz} juz)</td>
+          <td class="px-3 py-2.5 text-right">
+            <button onclick="deletePesertaById('${esc(p.id)}', '${esc(p.nama)}')" class="text-xs font-bold text-rose-600 hover:underline">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ==================== LAPORAN & PENGATURAN ====================
+    function getRekapPeserta() {
+      const maxH = totalHariNum();
+      return state.peserta.map(p => {
+        const logs = state.logs.filter(l => l.idPeserta === p.id);
+        const hitDays = logs.filter(l => l.status === 'Tercapai').length;
+        const totalHal = logs.reduce((a, b) => a + (Number(b.halaman) || 0), 0);
+        const totalJuz = logs.reduce((a, b) => a + (Number(b.juz) || 0), 0);
+        const pct = Math.min(100, Math.round((hitDays / maxH) * 100));
+        return { ...p, hitDays, totalHal, totalJuz, pct };
+      }).sort((a, b) => (b.pct - a.pct) || (b.totalJuz - a.totalJuz));
+    }
+
+    function renderLaporan() {
+      const rekap = getRekapPeserta();
+      const maxH = totalHariNum();
+
+      // Individu
+      const rpBody = document.getElementById('rekapPesertaBody');
+      if (!rekap.length) {
+        rpBody.innerHTML = `<tr><td colspan="8" class="text-center text-slate-400 py-6 text-xs">Belum ada data untuk direkap.</td></tr>`;
+      } else {
+        rpBody.innerHTML = rekap.map((r, i) => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 text-slate-500 font-semibold">${i + 1}</td>
+            <td class="px-3 py-2 font-bold text-slate-900">${esc(r.nama)}</td>
+            <td class="px-3 py-2 text-slate-600 text-xs">${esc(r.unit)}</td>
+            <td class="px-3 py-2 text-xs font-semibold text-emerald-700">${esc(r.program)}</td>
+            <td class="px-3 py-2 text-center font-semibold">${r.hitDays}/${maxH}</td>
+            <td class="px-3 py-2 text-center font-bold text-amber-700">${r.totalJuz.toFixed(1).replace(/\.0$/, '')}</td>
+            <td class="px-3 py-2 text-center">${r.totalHal}</td>
+            <td class="px-3 py-2 text-right font-extrabold text-emerald-800">${r.pct}%</td>
+          </tr>
+        `).join('');
+      }
+
+      // Per Unit Kerja
+      const unitMap = {};
+      rekap.forEach(r => {
+        if (!unitMap[r.unit]) unitMap[r.unit] = { unit: r.unit, count: 0, sumJuz: 0, sumHal: 0, sumPct: 0 };
+        unitMap[r.unit].count++;
+        unitMap[r.unit].sumJuz += r.totalJuz;
+        unitMap[r.unit].sumHal += r.totalHal;
+        unitMap[r.unit].sumPct += r.pct;
+      });
+      const units = Object.values(unitMap).sort((a, b) => (b.sumPct / b.count) - (a.sumPct / a.count));
+      const ruBody = document.getElementById('rekapUnitBody');
+      if (!units.length) {
+        ruBody.innerHTML = `<tr><td colspan="5" class="text-center text-slate-400 py-5 text-xs">Belum ada unit kerja tercatat.</td></tr>`;
+      } else {
+        ruBody.innerHTML = units.map(u => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 font-bold text-slate-900">${esc(u.unit)}</td>
+            <td class="px-3 py-2 text-center">${u.count}</td>
+            <td class="px-3 py-2 text-center font-bold text-amber-700">${u.sumJuz.toFixed(1).replace(/\.0$/, '')} Juz</td>
+            <td class="px-3 py-2 text-center">${u.sumHal} hal</td>
+            <td class="px-3 py-2 text-right font-extrabold text-emerald-800">${Math.round(u.sumPct / u.count)}%</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function exportCSV() {
+      const rekap = getRekapPeserta();
+      if (!rekap.length) return showToast('Tidak ada data untuk diunduh.', 'warn');
+      const maxH = totalHariNum();
+      const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = [
+        ['No', 'Nama', 'Unit Kerja', 'Program', 'Hari Tercapai', 'Total Hari', 'Total Juz', 'Total Halaman', 'Persentase (%)'].map(csvCell).join(',')
+      ];
+      rekap.forEach((r, idx) => {
+        rows.push([
+          idx + 1, r.nama, r.unit, r.program, r.hitDays, maxH,
+          r.totalJuz.toFixed(2), r.totalHal, r.pct
+        ].map(csvCell).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Rekap-Tracker-Ramadan-${(state.config.tahun_hijriah || 'Ramadan').replace(/\s+/g, '-')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function submitConfig(e) {
+      e.preventDefault();
+      const cfg = {
+        nama_instansi: document.getElementById('cfgInstansi').value.trim(),
+        judul_app: document.getElementById('cfgJudul').value.trim(),
+        tahun_hijriah: document.getElementById('cfgHijriah').value.trim(),
+        tgl_mulai: document.getElementById('cfgTglMulai').value,
+        total_hari: document.getElementById('cfgTotalHari').value,
+        target_tambahan_opsi: document.getElementById('cfgExtraOpsi').value.trim()
+      };
+      try {
+        await postGAS({ action: 'saveConfig', config: cfg });
+        showToast('Pengaturan berhasil disimpan!');
+      } catch (err) {
+        showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
+      }
+    }
+
+    function saveGasUrlLocal() {
+      const url = document.getElementById('inputGasUrl').value.trim();
+      if (!url.startsWith('https://script.google.com/macros/s/')) {
+        return showToast('Format URL Web App GAS tidak valid.', 'error');
+      }
+      state.gasUrl = url;
+      localStorage.setItem(STORAGE_KEY_URL, url);
+      showToast('URL disimpan, mencoba menghubungkan...');
+      loadAllData();
+    }
+
+    // ==================== INISIALISASI ====================
+    switchTab('pantau');
+    loadAllData();
+  </script>
+</body>
+</html>
