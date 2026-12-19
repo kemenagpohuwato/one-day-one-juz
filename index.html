@@ -86,8 +86,34 @@
     <div id="alertInner" class="rounded-xl p-3 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 border"></div>
   </div>
 
-  <!-- Toast Notifikasi -->
-  <div id="toast" class="fixed top-16 right-4 z-50 hidden max-w-sm rounded-xl shadow-lg px-4 py-3 text-sm font-semibold text-white"></div>
+  <!-- Toast Notifikasi Kustom -->
+  <div id="toast" class="fixed top-4 right-4 left-4 sm:left-auto sm:top-16 z-50 hidden sm:w-96 rounded-2xl shadow-xl border px-4 py-3 items-start gap-3 no-print">
+    <div id="toastIcon" class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"></div>
+    <div class="flex-1 min-w-0">
+      <p id="toastTitle" class="text-xs font-extrabold leading-tight"></p>
+      <p id="toastMsg" class="text-xs mt-0.5 leading-snug"></p>
+    </div>
+    <button type="button" onclick="hideToast()" aria-label="Tutup notifikasi" class="text-slate-400 hover:text-slate-700 text-lg leading-none px-1">&times;</button>
+  </div>
+
+  <!-- Modal Konfirmasi & Notifikasi Kustom (Pengganti confirm/alert bawaan browser) -->
+  <div id="appModal" onclick="if(event.target === this) closeAppModal(false)" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-5 text-center space-y-4">
+      <div id="amIconWrap" class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto"></div>
+      <div class="space-y-1.5">
+        <h3 id="amTitle" class="text-base font-extrabold text-slate-900"></h3>
+        <p id="amMessage" class="text-xs text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="flex gap-2.5 pt-1">
+        <button id="amBtnCancel" type="button" onclick="closeAppModal(false)" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold py-2.5 px-4 rounded-xl transition">
+          Batal
+        </button>
+        <button id="amBtnConfirm" type="button" onclick="closeAppModal(true)" class="flex-1 text-white text-sm font-bold py-2.5 px-4 rounded-xl transition">
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Konten Utama -->
   <main class="max-w-6xl mx-auto px-4 mt-5 space-y-5">
@@ -492,6 +518,8 @@
       logs: []
     };
 
+    let _appModalResolve = null;
+
     // ==================== UTILITAS ====================
     function esc(str) {
       return String(str ?? '')
@@ -499,14 +527,114 @@
         .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function showToast(msg, type = 'success') {
+    function openAppModal({
+      title,
+      message,
+      confirmText = 'OK',
+      cancelText = 'Batal',
+      variant = 'success'
+    }) {
+      if (_appModalResolve) {
+        const prev = _appModalResolve;
+        _appModalResolve = null;
+        prev(false);
+      }
+
+      const modal = document.getElementById('appModal');
+      const iconWrap = document.getElementById('amIconWrap');
+      const btnCancel = document.getElementById('amBtnCancel');
+      const btnConfirm = document.getElementById('amBtnConfirm');
+
+      document.getElementById('amTitle').textContent = title;
+      document.getElementById('amMessage').textContent = message;
+      btnConfirm.textContent = confirmText;
+
+      if (cancelText) {
+        btnCancel.textContent = cancelText;
+        btnCancel.classList.remove('hidden');
+      } else {
+        btnCancel.classList.add('hidden');
+      }
+
+      if (variant === 'danger') {
+        iconWrap.className = 'w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto';
+        iconWrap.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3m-9 0h10"/></svg>`;
+        btnConfirm.className = 'flex-1 bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold py-2.5 px-4 rounded-xl transition';
+      } else {
+        iconWrap.className = 'w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto';
+        iconWrap.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+        btnConfirm.className = 'flex-1 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold py-2.5 px-4 rounded-xl transition';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      return new Promise(resolve => {
+        _appModalResolve = resolve;
+      });
+    }
+
+    function closeAppModal(result) {
+      const modal = document.getElementById('appModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (_appModalResolve) {
+        const fn = _appModalResolve;
+        _appModalResolve = null;
+        fn(result);
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && _appModalResolve) closeAppModal(false);
+    });
+
+    function showToast(msg, type = 'success', title = '') {
       const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.className = 'fixed top-16 right-4 z-50 max-w-sm rounded-xl shadow-lg px-4 py-3 text-sm font-semibold text-white ' +
-        (type === 'error' ? 'bg-rose-600' : type === 'warn' ? 'bg-amber-600' : 'bg-emerald-700');
-      el.classList.remove('hidden');
+      const icon = document.getElementById('toastIcon');
+      const ttl = document.getElementById('toastTitle');
+      const body = document.getElementById('toastMsg');
+
+      const map = {
+        success: {
+          wrap: 'bg-white border-emerald-200 text-slate-800',
+          iconWrap: 'bg-emerald-100 text-emerald-700',
+          titleCls: 'text-emerald-800',
+          defaultTitle: 'Berhasil',
+          svg: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+        },
+        warn: {
+          wrap: 'bg-white border-amber-200 text-slate-800',
+          iconWrap: 'bg-amber-100 text-amber-700',
+          titleCls: 'text-amber-800',
+          defaultTitle: 'Perhatian',
+          svg: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>`
+        },
+        error: {
+          wrap: 'bg-white border-rose-200 text-slate-800',
+          iconWrap: 'bg-rose-100 text-rose-600',
+          titleCls: 'text-rose-700',
+          defaultTitle: 'Gagal',
+          svg: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`
+        }
+      };
+
+      const cfg = map[type] || map.success;
+      el.className = `fixed top-4 right-4 left-4 sm:left-auto sm:top-16 z-50 flex sm:w-96 rounded-2xl shadow-xl border px-4 py-3 items-start gap-3 no-print ${cfg.wrap}`;
+      icon.className = `w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${cfg.iconWrap}`;
+      icon.innerHTML = cfg.svg;
+      ttl.className = `text-xs font-extrabold leading-tight ${cfg.titleCls}`;
+      ttl.textContent = title || cfg.defaultTitle;
+      body.textContent = msg;
+
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+      window._toastTimer = setTimeout(hideToast, 4200);
+    }
+
+    function hideToast() {
+      const el = document.getElementById('toast');
+      el.classList.add('hidden');
+      el.classList.remove('flex');
     }
 
     function setConnStatus(mode, text, detailText = '') {
@@ -628,14 +756,16 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Operasi gagal.');
-      if (json.data) applyServerData(json.data);
+      if (json.data) {
+        if (json.data.ok === false) throw new Error(json.data.error || 'Gagal membaca ulang sheet.');
+        applyServerData(json.data, payload.action === 'saveConfig');
+      }
       return json;
     }
 
-    function applyServerData(json) {
+    function applyServerData(json, isFromConfigSave = false) {
       const serverCfg = { ...(json.config || {}) };
-      // Pertahankan estimasi default jika di Spreadsheet kolom tgl_mulai masih kosong
-      if (!serverCfg.tgl_mulai && state.config.tgl_mulai) {
+      if (!serverCfg.tgl_mulai && !isFromConfigSave && state.config.tgl_mulai) {
         serverCfg.tgl_mulai = state.config.tgl_mulai;
       }
       state.config = { ...state.config, ...serverCfg };
@@ -666,11 +796,14 @@
     function hydrateUI() {
       const cfg = state.config;
       const maxH = totalHariNum();
+      const judul = cfg.judul_app || 'Tracker Target Ramadan';
+      const instansi = cfg.nama_instansi || 'Kantor Kementerian Agama Kab. Pohuwato';
 
-      document.getElementById('hdrJudul').textContent = cfg.judul_app || 'Tracker Target Ramadan';
-      document.getElementById('hdrInstansi').textContent = cfg.nama_instansi || 'Kantor Kementerian Agama Kab. Pohuwato';
-      document.getElementById('printInstansi').textContent = cfg.nama_instansi || 'Kantor Kementerian Agama Kab. Pohuwato';
-      document.getElementById('printSubtitle').textContent = `${cfg.judul_app || 'Tracker Target Ramadan'} — ${cfg.tahun_hijriah || '1448 H'}`;
+      document.title = `${judul} — ${instansi}`;
+      document.getElementById('hdrJudul').textContent = judul;
+      document.getElementById('hdrInstansi').textContent = instansi;
+      document.getElementById('printInstansi').textContent = instansi;
+      document.getElementById('printSubtitle').textContent = `${judul} — ${cfg.tahun_hijriah || '1448 H'}`;
       document.getElementById('lblTotalHari').textContent = maxH;
 
       // Badge & Banner Hitung Mundur Ramadan
@@ -728,11 +861,12 @@
       if (state.peserta.some(p => p.id === prevLP)) selLP.value = prevLP;
       onSelectLogPeserta();
 
-      // Checkbox ibadah tambahan
+      // Checkbox ibadah tambahan (pertahankan pilihan bila sedang dicentang)
+      const prevChecked = new Set([...document.querySelectorAll('.extra-chk:checked')].map(c => c.value));
       const opts = (cfg.target_tambahan_opsi || '').split(',').map(s => s.trim()).filter(Boolean);
       document.getElementById('extraTargetBoxes').innerHTML = opts.map(o => `
         <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold cursor-pointer hover:bg-emerald-50">
-          <input type="checkbox" class="extra-chk accent-emerald-700" value="${esc(o)}" />
+          <input type="checkbox" class="extra-chk accent-emerald-700" value="${esc(o)}" ${prevChecked.has(o) ? 'checked' : ''} />
           ${esc(o)}
         </label>
       `).join('');
@@ -1007,12 +1141,34 @@
     }
 
     async function deleteLogById(id) {
-      if (!confirm('Hapus laporan harian ini secara permanen?')) return;
+      const found = state.logs.find(l => l.id === id);
+      const info = found ? `${found.namaPeserta} — Hari ke-${found.hariKe}` : 'laporan ini';
+      const confirmed = await openAppModal({
+        title: 'Hapus Laporan Harian?',
+        message: `Laporan "${info}" akan dihapus permanen dari Google Sheets.`,
+        confirmText: 'Ya, Hapus',
+        cancelText: 'Batal',
+        variant: 'danger'
+      });
+      if (!confirmed) return;
+
+      showToast('Menghapus laporan dari Google Sheets...', 'warn', 'Memproses');
       try {
-        await postGAS({ action: 'deleteLog', id });
-        showToast('Laporan berhasil dihapus.');
+        const res = await postGAS({ action: 'deleteLog', id });
+        if (!res) return;
+        const curLogId = document.getElementById('logId').value;
+        if (curLogId && !state.logs.some(l => l.id === curLogId)) resetLogForm();
+        hideToast();
+
+        await openAppModal({
+          title: 'Laporan Berhasil Dihapus',
+          message: `Data "${info}" sudah terhapus dan rekap Papan Pantau telah diperbarui.`,
+          confirmText: 'OK',
+          cancelText: '',
+          variant: 'success'
+        });
       } catch (err) {
-        showToast('Gagal menghapus: ' + err.message, 'error');
+        showToast('Gagal menghapus laporan: ' + err.message, 'error');
       }
     }
 
@@ -1093,9 +1249,10 @@
       btn.disabled = true;
       btn.textContent = 'Menyimpan...';
       try {
-        await postGAS(payload);
+        const res = await postGAS(payload);
+        if (!res) return;
         document.getElementById('pNama').value = '';
-        showToast('Peserta berhasil ditambahkan!');
+        showToast(`Peserta "${payload.nama}" berhasil ditambahkan!`);
       } catch (err) {
         showToast('Gagal menambah peserta: ' + err.message, 'error');
       } finally {
@@ -1107,10 +1264,31 @@
     async function deletePesertaById(id) {
       const found = state.peserta.find(p => p.id === id);
       const nama = found ? found.nama : 'peserta ini';
-      if (!confirm(`Hapus peserta "${nama}" beserta seluruh riwayat laporannya?`)) return;
+      const unit = found ? ` (${found.unit})` : '';
+      const confirmed = await openAppModal({
+        title: 'Hapus Peserta?',
+        message: `Peserta "${nama}"${unit} beserta seluruh riwayat laporannya akan dihapus permanen dari Google Sheets.`,
+        confirmText: 'Ya, Hapus',
+        cancelText: 'Batal',
+        variant: 'danger'
+      });
+      if (!confirmed) return;
+
+      showToast(`Menghapus "${nama}" dari Google Sheets...`, 'warn', 'Memproses');
       try {
-        await postGAS({ action: 'deletePeserta', id });
-        showToast('Peserta berhasil dihapus.');
+        const res = await postGAS({ action: 'deletePeserta', id });
+        if (!res) return;
+        const curLogId = document.getElementById('logId').value;
+        if (curLogId && !state.logs.some(l => l.id === curLogId)) resetLogForm();
+        hideToast();
+
+        await openAppModal({
+          title: 'Peserta Berhasil Dihapus',
+          message: `"${nama}"${unit} sudah dihapus dari daftar peserta dan rekap Papan Pantau.`,
+          confirmText: 'OK',
+          cancelText: '',
+          variant: 'success'
+        });
       } catch (err) {
         showToast('Gagal menghapus peserta: ' + err.message, 'error');
       }
@@ -1302,12 +1480,12 @@
         total_hari: document.getElementById('cfgTotalHari').value,
         target_tambahan_opsi: document.getElementById('cfgExtraOpsi').value.trim()
       };
-    
+
       btn.disabled = true;
       btn.textContent = 'Menyimpan...';
       msgEl.className = 'text-xs font-semibold text-slate-500';
       msgEl.textContent = 'Mengirim ke Google Sheets...';
-    
+
       try {
         const res = await postGAS({ action: 'saveConfig', config: cfg });
         if (!res) {
@@ -1315,12 +1493,12 @@
           msgEl.textContent = 'Gagal: URL Web App GAS belum terhubung.';
           return;
         }
-    
+
         const serverCfg = res?.data?.config || {};
         const mismatch = Object.keys(cfg).filter(
           k => String(serverCfg[k] ?? '').trim() !== String(cfg[k] ?? '').trim()
         );
-    
+
         if (mismatch.length) {
           msgEl.className = 'text-xs font-semibold text-rose-700';
           msgEl.textContent = `Tidak berubah di Spreadsheet (${mismatch.join(', ')}). Nilai server: "${serverCfg.nama_instansi || '(kosong)'}". Pastikan Code.gs sudah di-deploy ke New version.`;
@@ -1330,13 +1508,14 @@
           msgEl.textContent = `Tersimpan: "${serverCfg.nama_instansi || cfg.nama_instansi}"`;
           showToast('Pengaturan berhasil disimpan!');
         }
-    
+
         if (!document.getElementById('logId').value) {
           document.getElementById('logTanggal').value = getDateForRamadanDay(Number(document.getElementById('logHari').value) || 1);
         }
       } catch (err) {
         msgEl.className = 'text-xs font-semibold text-rose-700';
         msgEl.textContent = 'Gagal menyimpan: ' + err.message;
+        setConnStatus('error', 'Error', 'Gagal menyimpan pengaturan: ' + err.message);
         showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
       } finally {
         btn.disabled = false;
